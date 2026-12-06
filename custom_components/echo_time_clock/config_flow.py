@@ -1,0 +1,71 @@
+"""Config flow for Echo Time Clock."""
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import aiohttp
+import voluptuous as vol
+
+from homeassistant import config_entries
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .const import CONF_SCAN_INTERVAL, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, DOMAIN
+
+
+class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Echo Time Clock."""
+
+    VERSION = 1
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            port = int(user_input.get(CONF_PORT, DEFAULT_PORT))
+            name = user_input[CONF_NAME].strip() or f"Echo Time ({host})"
+            scan_interval = int(user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+
+            await self.async_set_unique_id(f"{host}:{port}")
+            self._abort_if_unique_id_configured()
+
+            session = async_get_clientsession(self.hass)
+            url = f"http://{host}:{port}/api/state"
+            try:
+                async with asyncio.timeout(6):
+                    async with session.get(url) as resp:
+                        if resp.status != 200:
+                            errors["base"] = "cannot_connect"
+                        else:
+                            data = await resp.json(content_type=None)
+                            if data.get("status") != "ok":
+                                errors["base"] = "invalid_response"
+            except (aiohttp.ClientError, TimeoutError, ValueError):
+                errors["base"] = "cannot_connect"
+
+            if not errors:
+                return self.async_create_entry(
+                    title=name,
+                    data={
+                        CONF_NAME: name,
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                        CONF_SCAN_INTERVAL: scan_interval,
+                    },
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default="Bedroom Clock"): str,
+                vol.Required(CONF_HOST): str,
+                vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
+                vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
+                    int, vol.Range(min=3, max=120)
+                ),
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)

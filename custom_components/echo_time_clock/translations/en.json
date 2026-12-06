@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Echo Time Clock",
+        "description": "Enter the local IP address and REST API port (default 8787) shown under Alarms & Customize -> HA & Voice on your Echo Time tablet.",
+        "data": {
+          "name": "Clock Name",
+          "host": "Host / IP Address",
+          "port": "REST API Port",
+          "scan_interval": "Poll Interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Echo Time REST API at http://<host>:<port>/api/state.",
+      "invalid_response": "Device responded, but did not return a valid Echo Time status payload."
+    },
+    "abort": {
+      "already_configured": "This Echo Time Clock host and port is already configured."
+    }
+  }
+}

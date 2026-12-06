@@ -1,0 +1,183 @@
+start_timer:
+  name: Start Timer
+  description: Start an Echo-style countdown timer overlay on one or all Echo Time clocks.
+  fields:
+    device_id:
+      name: Clock Device
+      description: Optional target Echo Time device (omit to target all configured clocks).
+      selector:
+        device:
+          integration: echo_time_clock
+    seconds:
+      name: Duration (seconds)
+      required: true
+      default: 300
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: s
+    label:
+      name: Label
+      default: Timer
+      selector:
+        text:
+
+cancel_timer:
+  name: Cancel / Dismiss Timer
+  description: Cancel an active countdown or dismiss a ringing timer.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+
+set_alarm:
+  name: Set Alarm
+  description: Create or update an alarm (and its automatic 20-minute Circadian Dawn sunrise window).
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    hour:
+      name: Hour (0-23)
+      required: true
+      default: 7
+      selector:
+        number:
+          min: 0
+          max: 23
+    minute:
+      name: Minute (0-59)
+      required: true
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 59
+    label:
+      name: Alarm Label
+      default: Wake Up
+      selector:
+        text:
+    enabled:
+      name: Enabled
+      default: true
+      selector:
+        boolean:
+
+ring_alarm:
+  name: Ring Sunrise Alarm
+  description: Immediately trigger the Sunrise Wake-Up blob overlay and gradual fade-in alarm audio.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    label:
+      name: Alarm Label
+      default: Sunrise Alarm
+      selector:
+        text:
+
+dismiss_alarm:
+  name: Dismiss Alarm
+  description: Dismiss a currently ringing alarm.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+
+snooze_alarm:
+  name: Snooze Alarm
+  description: Snooze a currently ringing alarm (+9 minutes).
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+
+start_sunrise:
+  name: Start Sunrise Wake Ramp
+  description: Switch to Circadian Dawn and smoothly ramp from night red to golden sunrise.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    duration_sec:
+      name: Ramp Duration (seconds)
+      default: 900
+      selector:
+        number:
+          min: 5
+          max: 3600
+          unit_of_measurement: s
+    progress:
+      name: Fixed Progress (0.0 to 1.0)
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.05
+    stop:
+      name: Stop / Reset Sunrise
+      default: false
+      selector:
+        boolean:
+
+announce:
+  name: Show Announcement
+  description: Display an Echo amber perimeter halo and floating glass announcement card.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    text:
+      name: Announcement Text
+      required: true
+      selector:
+        text:
+    duration_sec:
+      name: Display Duration (seconds)
+      default: 8
+      selector:
+        number:
+          min: 2
+          max: 60
+          unit_of_measurement: s
+
+set_voice_state:
+  name: Set Voice Visualizer State
+  description: Drive the Echo perimeter voice halo and floating transcript/response card directly.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    phase:
+      name: Phase
+      required: true
+      default: LISTENING
+      selector:
+        select:
+          options: [IDLE, LISTENING, PROCESSING, RESPONDING, ANNOUNCEMENT]
+    transcript:
+      name: User Transcript
+      selector:
+        text:
+    response:
+      name: Assistant Response
+      selector:
+        text:

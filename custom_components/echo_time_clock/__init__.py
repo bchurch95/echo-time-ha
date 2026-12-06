@@ -1,0 +1,272 @@
+"""Echo Time Clock Home Assistant integration."""
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+import logging
+from typing import Any
+
+import aiohttp
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, Platform
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import (
+    CONF_SCAN_INTERVAL,
+    DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    SERVICE_ANNOUNCE,
+    SERVICE_CANCEL_TIMER,
+    SERVICE_DISMISS_ALARM,
+    SERVICE_RING_ALARM,
+    SERVICE_SET_ALARM,
+    SERVICE_SET_VOICE_STATE,
+    SERVICE_SNOOZE_ALARM,
+    SERVICE_START_SUNRISE,
+    SERVICE_START_TIMER,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.SELECT,
+    Platform.BUTTON,
+]
+
+
+class EchoTimeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Coordinator polling GET /api/state on an Echo Time Clock tablet."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.entry = entry
+        self.host: str = entry.data[CONF_HOST]
+        self.port: int = int(entry.data.get(CONF_PORT, DEFAULT_PORT))
+        self.device_name: str = entry.data.get(CONF_NAME, entry.title)
+        self.base_url = f"http://{self.host}:{self.port}"
+        self._session = async_get_clientsession(hass)
+
+        interval = int(entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN}_{self.host}_{self.port}",
+            update_interval=timedelta(seconds=interval),
+        )
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"{self.host}:{self.port}")},
+            name=self.device_name,
+            manufacturer="Echo Time Clock",
+            model="Android Smart Clock",
+            configuration_url=f"{self.base_url}/api/state",
+        )
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        try:
+            async with asyncio.timeout(6):
+                async with self._session.get(f"{self.base_url}/api/state") as resp:
+                    if resp.status != 200:
+                        raise UpdateFailed(f"HTTP {resp.status} from {self.base_url}")
+                    return await resp.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise UpdateFailed(f"Error talking to {self.base_url}: {err}") from err
+
+    async def async_post(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Send a POST command to the Echo Time Clock REST API and refresh state."""
+        url = f"{self.base_url}{path}"
+        async with asyncio.timeout(6):
+            async with self._session.post(url, json=payload or {}) as resp:
+                data = await resp.json(content_type=None)
+                if resp.status >= 400:
+                    raise UpdateFailed(f"Command {path} failed ({resp.status}): {data}")
+        await self.async_request_refresh()
+        return data
+
+
+def _resolve_coordinators(hass: HomeAssistant, call: ServiceCall) -> list[EchoTimeCoordinator]:
+    """Return target coordinators based on device_id/entry_id, or all configured clocks."""
+    domain_data: dict[str, EchoTimeCoordinator] = hass.data.get(DOMAIN, {})
+    target_entry_ids: set[str] = set()
+
+    if entry_id := call.data.get("entry_id"):
+        target_entry_ids.add(str(entry_id))
+
+    device_ids = call.data.get("device_id")
+    if isinstance(device_ids, str):
+        device_ids = [device_ids]
+    if device_ids:
+        dev_reg = dr.async_get(hass)
+        for did in device_ids:
+            dev = dev_reg.async_get(did)
+            if dev:
+                target_entry_ids.update(dev.config_entries)
+
+    if target_entry_ids:
+        return [c for eid, c in domain_data.items() if eid in target_entry_ids]
+    return list(domain_data.values())
+
+
+def _register_services(hass: HomeAssistant) -> None:
+    if hass.services.has_service(DOMAIN, SERVICE_START_TIMER):
+        return
+
+    async def handle_start_timer(call: ServiceCall) -> None:
+        payload = {
+            "seconds": int(call.data["seconds"]),
+            "label": str(call.data.get("label", "Timer")),
+        }
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/timer/start", payload)
+
+    async def handle_cancel_timer(call: ServiceCall) -> None:
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/timer/cancel")
+
+    async def handle_set_alarm(call: ServiceCall) -> None:
+        payload = {
+            "hour": int(call.data["hour"]),
+            "minute": int(call.data["minute"]),
+            "label": str(call.data.get("label", "Wake Up")),
+            "enabled": bool(call.data.get("enabled", True)),
+        }
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/alarm/set", payload)
+
+    async def handle_ring_alarm(call: ServiceCall) -> None:
+        payload = {"label": str(call.data.get("label", "Sunrise Alarm"))}
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/alarm/ring", payload)
+
+    async def handle_dismiss_alarm(call: ServiceCall) -> None:
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/alarm/dismiss")
+
+    async def handle_snooze_alarm(call: ServiceCall) -> None:
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/alarm/snooze")
+
+    async def handle_start_sunrise(call: ServiceCall) -> None:
+        payload: dict[str, Any] = {}
+        if call.data.get("stop"):
+            payload["stop"] = True
+        elif "duration_sec" in call.data:
+            payload["duration_sec"] = int(call.data["duration_sec"])
+        elif "progress" in call.data:
+            payload["progress"] = float(call.data["progress"])
+        else:
+            payload["duration_sec"] = 900
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/sunrise", payload)
+
+    async def handle_announce(call: ServiceCall) -> None:
+        payload = {
+            "text": str(call.data["text"]),
+            "duration_sec": int(call.data.get("duration_sec", 8)),
+        }
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/announce", payload)
+
+    async def handle_set_voice_state(call: ServiceCall) -> None:
+        payload = {
+            "phase": str(call.data.get("phase", "IDLE")),
+            "transcript": str(call.data.get("transcript", "")),
+            "response": str(call.data.get("response", "")),
+        }
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/voice", payload)
+
+    base_target = {
+        vol.Optional("device_id"): vol.Any(cv.string, [cv.string]),
+        vol.Optional("entry_id"): cv.string,
+    }
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_START_TIMER,
+        handle_start_timer,
+        schema=vol.Schema({**base_target, vol.Required("seconds"): vol.All(int, vol.Range(min=1, max=86400)), vol.Optional("label", default="Timer"): cv.string}),
+    )
+    hass.services.async_register(DOMAIN, SERVICE_CANCEL_TIMER, handle_cancel_timer, schema=vol.Schema(base_target))
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_ALARM,
+        handle_set_alarm,
+        schema=vol.Schema({
+            **base_target,
+            vol.Required("hour"): vol.All(int, vol.Range(min=0, max=23)),
+            vol.Required("minute"): vol.All(int, vol.Range(min=0, max=59)),
+            vol.Optional("label", default="Wake Up"): cv.string,
+            vol.Optional("enabled", default=True): cv.boolean,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RING_ALARM,
+        handle_ring_alarm,
+        schema=vol.Schema({**base_target, vol.Optional("label", default="Sunrise Alarm"): cv.string}),
+    )
+    hass.services.async_register(DOMAIN, SERVICE_DISMISS_ALARM, handle_dismiss_alarm, schema=vol.Schema(base_target))
+    hass.services.async_register(DOMAIN, SERVICE_SNOOZE_ALARM, handle_snooze_alarm, schema=vol.Schema(base_target))
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_START_SUNRISE,
+        handle_start_sunrise,
+        schema=vol.Schema({
+            **base_target,
+            vol.Optional("duration_sec"): vol.All(int, vol.Range(min=5, max=3600)),
+            vol.Optional("progress"): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=1.0)),
+            vol.Optional("stop", default=False): cv.boolean,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ANNOUNCE,
+        handle_announce,
+        schema=vol.Schema({
+            **base_target,
+            vol.Required("text"): cv.string,
+            vol.Optional("duration_sec", default=8): vol.All(int, vol.Range(min=2, max=60)),
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_VOICE_STATE,
+        handle_set_voice_state,
+        schema=vol.Schema({
+            **base_target,
+            vol.Required("phase"): vol.In(["IDLE", "LISTENING", "PROCESSING", "RESPONDING", "ANNOUNCEMENT"]),
+            vol.Optional("transcript", default=""): cv.string,
+            vol.Optional("response", default=""): cv.string,
+        }),
+    )
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Echo Time Clock from a config entry."""
+    coordinator = EchoTimeCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    _register_services(hass)
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a config entry."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    return unload_ok
