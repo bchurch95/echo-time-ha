@@ -36,6 +36,12 @@ SENSORS: tuple[EchoTimeSensorDescription, ...] = (
         value_fn=lambda d: int(d.get("timer_remaining_sec", 0)),
     ),
     EchoTimeSensorDescription(
+        key="timer_label",
+        name="Timer Label",
+        icon="mdi:label-outline",
+        value_fn=lambda d: d.get("timer_label") if d.get("timer_active") else "None",
+    ),
+    EchoTimeSensorDescription(
         key="dawn_progress",
         name="Sunrise Progress",
         icon="mdi:weather-sunset-up",
@@ -85,3 +91,10 @@ class EchoTimeSensor(CoordinatorEntity[EchoTimeCoordinator], SensorEntity):
     @property
     def native_value(self) -> Any:
         return self.entity_description.value_fn(self.coordinator.data or {})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.key == "next_alarm":
+            data = self.coordinator.data or {}
+            return {"alarms": data.get("alarms", [])}
+        return None

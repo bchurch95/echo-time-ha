@@ -43,6 +43,20 @@ BUTTONS: tuple[EchoTimeButtonDescription, ...] = (
         payload={},
     ),
     EchoTimeButtonDescription(
+        key="pause_timer",
+        name="Pause / Resume Timer",
+        icon="mdi:play-pause",
+        endpoint="/api/timer/pause",
+        payload={},
+    ),
+    EchoTimeButtonDescription(
+        key="add_timer_1m",
+        name="Add +1 min to Timer",
+        icon="mdi:timer-plus-outline",
+        endpoint="/api/timer/add",
+        payload={"seconds": 60},
+    ),
+    EchoTimeButtonDescription(
         key="cancel_timer",
         name="Cancel / Dismiss Timer",
         icon="mdi:timer-off-outline",

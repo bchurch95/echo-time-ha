@@ -31,6 +31,12 @@ BINARY_SENSORS: tuple[EchoTimeBinarySensorDescription, ...] = (
         value_fn=lambda d: bool(d.get("timer_active", False)),
     ),
     EchoTimeBinarySensorDescription(
+        key="timer_paused",
+        name="Timer Paused",
+        icon="mdi:timer-pause-outline",
+        value_fn=lambda d: bool(d.get("timer_paused", False)),
+    ),
+    EchoTimeBinarySensorDescription(
         key="timer_ringing",
         name="Timer Ringing",
         icon="mdi:bell-ring",

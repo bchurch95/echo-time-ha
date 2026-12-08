@@ -19,12 +19,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     CONF_SCAN_INTERVAL,
+    DAY_NAME_TO_CALENDAR,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    SERVICE_ADD_TIMER_TIME,
     SERVICE_ANNOUNCE,
     SERVICE_CANCEL_TIMER,
     SERVICE_DISMISS_ALARM,
+    SERVICE_PAUSE_TIMER,
     SERVICE_RING_ALARM,
     SERVICE_SET_ALARM,
     SERVICE_SET_VOICE_STATE,
@@ -129,16 +132,33 @@ def _register_services(hass: HomeAssistant) -> None:
         for coord in _resolve_coordinators(hass, call):
             await coord.async_post("/api/timer/start", payload)
 
+    async def handle_pause_timer(call: ServiceCall) -> None:
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/timer/pause")
+
+    async def handle_add_timer_time(call: ServiceCall) -> None:
+        payload = {"seconds": int(call.data.get("seconds", 60))}
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/timer/add", payload)
+
     async def handle_cancel_timer(call: ServiceCall) -> None:
         for coord in _resolve_coordinators(hass, call):
             await coord.async_post("/api/timer/cancel")
 
     async def handle_set_alarm(call: ServiceCall) -> None:
+        raw_days = call.data.get("repeat_days") or []
+        repeat_days = [
+            DAY_NAME_TO_CALENDAR[str(d).lower()]
+            for d in raw_days
+            if str(d).lower() in DAY_NAME_TO_CALENDAR
+        ]
         payload = {
             "hour": int(call.data["hour"]),
             "minute": int(call.data["minute"]),
             "label": str(call.data.get("label", "Wake Up")),
             "enabled": bool(call.data.get("enabled", True)),
+            "repeat_days": repeat_days,
+            "sunrise_enabled": bool(call.data.get("sunrise_enabled", True)),
         }
         for coord in _resolve_coordinators(hass, call):
             await coord.async_post("/api/alarm/set", payload)
@@ -197,6 +217,13 @@ def _register_services(hass: HomeAssistant) -> None:
         handle_start_timer,
         schema=vol.Schema({**base_target, vol.Required("seconds"): vol.All(int, vol.Range(min=1, max=86400)), vol.Optional("label", default="Timer"): cv.string}),
     )
+    hass.services.async_register(DOMAIN, SERVICE_PAUSE_TIMER, handle_pause_timer, schema=vol.Schema(base_target))
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ADD_TIMER_TIME,
+        handle_add_timer_time,
+        schema=vol.Schema({**base_target, vol.Optional("seconds", default=60): vol.All(int, vol.Range(min=1, max=3600))}),
+    )
     hass.services.async_register(DOMAIN, SERVICE_CANCEL_TIMER, handle_cancel_timer, schema=vol.Schema(base_target))
     hass.services.async_register(
         DOMAIN,
@@ -208,6 +235,8 @@ def _register_services(hass: HomeAssistant) -> None:
             vol.Required("minute"): vol.All(int, vol.Range(min=0, max=59)),
             vol.Optional("label", default="Wake Up"): cv.string,
             vol.Optional("enabled", default=True): cv.boolean,
+            vol.Optional("repeat_days", default=[]): [vol.In(list(DAY_NAME_TO_CALENDAR.keys()))],
+            vol.Optional("sunrise_enabled", default=True): cv.boolean,
         }),
     )
     hass.services.async_register(

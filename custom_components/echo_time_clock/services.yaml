@@ -23,6 +23,34 @@ start_timer:
       selector:
         text:
 
+pause_timer:
+  name: Pause / Resume Timer
+  description: Toggle pause or resume on an active Echo countdown timer.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+
+add_timer_time:
+  name: Add Time to Timer
+  description: Extend an active (or ringing) timer by the specified number of seconds.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    seconds:
+      name: Seconds to Add
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 3600
+          unit_of_measurement: s
+
 cancel_timer:
   name: Cancel / Dismiss Timer
   description: Cancel an active countdown or dismiss a ringing timer.
@@ -65,6 +93,32 @@ set_alarm:
         text:
     enabled:
       name: Enabled
+      default: true
+      selector:
+        boolean:
+    repeat_days:
+      name: Repeat Days
+      description: Days of the week this alarm repeats (leave empty for one-time).
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Sunday
+              value: sun
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+    sunrise_enabled:
+      name: 20-min Sunrise Dawn Bloom
       default: true
       selector:
         boolean:

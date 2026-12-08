@@ -30,6 +30,8 @@ CLOCKFACE_LABELS = list(CLOCKFACES.values())
 LABEL_TO_CLOCKFACE_ID = {v: k for k, v in CLOCKFACES.items()}
 
 SERVICE_START_TIMER = "start_timer"
+SERVICE_PAUSE_TIMER = "pause_timer"
+SERVICE_ADD_TIMER_TIME = "add_timer_time"
 SERVICE_CANCEL_TIMER = "cancel_timer"
 SERVICE_SET_ALARM = "set_alarm"
 SERVICE_RING_ALARM = "ring_alarm"
@@ -38,3 +40,13 @@ SERVICE_SNOOZE_ALARM = "snooze_alarm"
 SERVICE_START_SUNRISE = "start_sunrise"
 SERVICE_ANNOUNCE = "announce"
 SERVICE_SET_VOICE_STATE = "set_voice_state"
+
+DAY_NAME_TO_CALENDAR: dict[str, int] = {
+    "sun": 1,
+    "mon": 2,
+    "tue": 3,
+    "wed": 4,
+    "thu": 5,
+    "fri": 6,
+    "sat": 7,
+}
