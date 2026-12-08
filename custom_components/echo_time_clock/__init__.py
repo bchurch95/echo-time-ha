@@ -18,8 +18,11 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    CONF_ESPHOME_KEY,
+    CONF_ESPHOME_PORT,
     CONF_SCAN_INTERVAL,
     DAY_NAME_TO_CALENDAR,
+    DEFAULT_ESPHOME_PORT,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -27,6 +30,7 @@ from .const import (
     SERVICE_ANNOUNCE,
     SERVICE_CANCEL_TIMER,
     SERVICE_DISMISS_ALARM,
+    SERVICE_PAIR_ESPHOME,
     SERVICE_PAUSE_TIMER,
     SERVICE_PUSH_UPDATE,
     SERVICE_RING_ALARM,
@@ -124,6 +128,41 @@ def _resolve_coordinators(hass: HomeAssistant, call: ServiceCall) -> list[EchoTi
     return list(domain_data.values())
 
 
+async def async_pair_esphome_device(
+    hass: HomeAssistant,
+    host: str,
+    noise_psk: str,
+    port: int = DEFAULT_ESPHOME_PORT,
+) -> bool:
+    """Programmatically pair a matching Kiosk Satellite ESPHome device using its encryption key."""
+    key = noise_psk.strip()
+    if not host or not key:
+        return False
+    try:
+        result = await hass.config_entries.flow.async_init(
+            "esphome",
+            context={"source": "user"},
+            data={"host": host, "port": int(port)},
+        )
+        flow_id = result.get("flow_id")
+        if result.get("type") == "form" and flow_id:
+            result = await hass.config_entries.flow.async_configure(
+                flow_id,
+                {"noise_psk": key},
+            )
+        if result.get("type") == "create_entry":
+            _LOGGER.info("Paired ESPHome satellite at %s:%s", host, port)
+            return True
+        if result.get("type") == "abort" and result.get("reason") == "already_configured":
+            _LOGGER.info("ESPHome satellite at %s:%s is already configured", host, port)
+            return True
+        _LOGGER.warning("ESPHome pairing for %s:%s ended with: %s", host, port, result)
+        return False
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("ESPHome pairing failed for %s:%s: %s", host, port, err)
+        return False
+
+
 def _register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_START_TIMER):
         return
@@ -219,6 +258,12 @@ def _register_services(hass: HomeAssistant) -> None:
         for coord in _resolve_coordinators(hass, call):
             await coord.async_post("/api/update", payload)
 
+    async def handle_pair_esphome(call: ServiceCall) -> None:
+        key = str(call.data["noise_psk"]).strip()
+        port = int(call.data.get("port", DEFAULT_ESPHOME_PORT))
+        for coord in _resolve_coordinators(hass, call):
+            await async_pair_esphome_device(hass, coord.host, key, port)
+
     base_target = {
         vol.Optional("device_id"): vol.Any(cv.string, [cv.string]),
         vol.Optional("entry_id"): cv.string,
@@ -303,6 +348,16 @@ def _register_services(hass: HomeAssistant) -> None:
             vol.Optional("notes", default="Tap Install to update Echo Time."): cv.string,
         }),
     )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_PAIR_ESPHOME,
+        handle_pair_esphome,
+        schema=vol.Schema({
+            **base_target,
+            vol.Required("noise_psk"): cv.string,
+            vol.Optional("port", default=DEFAULT_ESPHOME_PORT): vol.All(int, vol.Range(min=1, max=65535)),
+        }),
+    )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -314,6 +369,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _register_services(hass)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # If an ESPHome encryption key was supplied during setup, pair the companion satellite automatically
+    esphome_key = str(entry.data.get(CONF_ESPHOME_KEY, "")).strip()
+    if esphome_key:
+        esphome_port = int(entry.data.get(CONF_ESPHOME_PORT, DEFAULT_ESPHOME_PORT))
+        hass.async_create_task(
+            async_pair_esphome_device(hass, coordinator.host, esphome_key, esphome_port)
+        )
     return True
 
 

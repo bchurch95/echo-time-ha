@@ -8,14 +8,18 @@
           "name": "Clock Name",
           "host": "Host / IP Address",
           "port": "REST API Port",
-          "scan_interval": "Poll Interval (seconds)"
+          "scan_interval": "Poll Interval (seconds)",
+          "esphome_key": "Kiosk Satellite ESPHome Encryption Key (optional)",
+          "esphome_port": "ESPHome API Port (default 6053)"
         }
       },
       "zeroconf_confirm": {
         "title": "Discovered Echo Time Clock",
         "description": "Add {name} ({host}) to Home Assistant?",
         "data": {
-          "name": "Clock Name"
+          "name": "Clock Name",
+          "esphome_key": "Kiosk Satellite ESPHome Encryption Key (optional)",
+          "esphome_port": "ESPHome API Port (default 6053)"
         }
       }
     },

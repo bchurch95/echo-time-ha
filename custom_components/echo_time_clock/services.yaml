@@ -262,3 +262,25 @@ push_update:
       default: "Tap Install to update Echo Time."
       selector:
         text:
+
+pair_esphome:
+  name: Pair Companion ESPHome Satellite
+  description: Automatically pair the Kiosk Satellite ESPHome device running on the same tablet using its encryption key.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    noise_psk:
+      name: ESPHome Encryption Key
+      required: true
+      selector:
+        text:
+    port:
+      name: ESPHome API Port
+      default: 6053
+      selector:
+        number:
+          min: 1
+          max: 65535

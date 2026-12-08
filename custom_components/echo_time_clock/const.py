@@ -8,6 +8,9 @@ CONF_HOST = "host"
 CONF_PORT = "port"
 CONF_NAME = "name"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_ESPHOME_KEY = "esphome_key"
+CONF_ESPHOME_PORT = "esphome_port"
+DEFAULT_ESPHOME_PORT = 6053
 
 CLOCKFACES: dict[str, str] = {
     "BLUSH_BAUHAUS": "Blush Bauhaus",
@@ -41,6 +44,7 @@ SERVICE_START_SUNRISE = "start_sunrise"
 SERVICE_ANNOUNCE = "announce"
 SERVICE_SET_VOICE_STATE = "set_voice_state"
 SERVICE_PUSH_UPDATE = "push_update"
+SERVICE_PAIR_ESPHOME = "pair_esphome"
 
 DAY_NAME_TO_CALENDAR: dict[str, int] = {
     "sun": 1,

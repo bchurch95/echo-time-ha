@@ -12,7 +12,15 @@ from homeassistant.components.zeroconf import ZeroconfServiceInfo
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_SCAN_INTERVAL, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_ESPHOME_KEY,
+    CONF_ESPHOME_PORT,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_ESPHOME_PORT,
+    DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 
 class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -56,6 +64,8 @@ class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_HOST: host,
                         CONF_PORT: port,
                         CONF_SCAN_INTERVAL: scan_interval,
+                        CONF_ESPHOME_KEY: str(user_input.get(CONF_ESPHOME_KEY, "")).strip(),
+                        CONF_ESPHOME_PORT: int(user_input.get(CONF_ESPHOME_PORT, DEFAULT_ESPHOME_PORT)),
                     },
                 )
 
@@ -67,6 +77,8 @@ class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
                     int, vol.Range(min=3, max=120)
                 ),
+                vol.Optional(CONF_ESPHOME_KEY, default=""): str,
+                vol.Optional(CONF_ESPHOME_PORT, default=DEFAULT_ESPHOME_PORT): int,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -101,9 +113,17 @@ class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_HOST: self._discovered_host,
                     CONF_PORT: self._discovered_port,
                     CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+                    CONF_ESPHOME_KEY: str(user_input.get(CONF_ESPHOME_KEY, "")).strip(),
+                    CONF_ESPHOME_PORT: int(user_input.get(CONF_ESPHOME_PORT, DEFAULT_ESPHOME_PORT)),
                 },
             )
-        schema = vol.Schema({vol.Required(CONF_NAME, default=self._discovered_name): str})
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default=self._discovered_name): str,
+                vol.Optional(CONF_ESPHOME_KEY, default=""): str,
+                vol.Optional(CONF_ESPHOME_PORT, default=DEFAULT_ESPHOME_PORT): int,
+            }
+        )
         return self.async_show_form(
             step_id="zeroconf_confirm",
             data_schema=schema,
