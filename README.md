@@ -5,7 +5,8 @@ Native Home Assistant Marketplace (HACS) integration for managing a fleet of **E
 ## Features
 - **UI Config Flow:** Add as many bedside/wall tablets as you want from **Settings → Devices & Services → Add Integration**.
 - **Live Clockface Control (`select`):** Switch any tablet across all 14 Echo Time clockfaces from dashboards or automations.
-- **Timers & Alarms (`sensor`, `binary_sensor`, `button`, services):** Start Echo countdown timers with glowing progress rings, schedule/ring/snooze/dismiss alarms, and track timer & alarm states natively.
+- **Native Timer List Entity (`timer_list`, HA 2026.12+):** Works directly with Home Assistant's built-in **Timer List Card** and `timer_list.*` triggers/actions — start, pause, resume, add time, or cancel timers from your dashboard or automations, synced bidirectionally with the tablet's Echo countdown overlay!
+- **Timers & Alarms (`sensor`, `binary_sensor`, `button`, services):** Start Echo countdown timers with glowing progress rings, schedule/ring/snooze/dismiss alarms with repeat days & sunrise toggle, and track timer & alarm states natively.
 - **Sunrise Wake-Up (`echo_time_clock.start_sunrise`):** Smoothly ramp the Circadian Dawn face from night-red to golden sunrise on demand.
 - **Voice Halo & Announcements (`echo_time_clock.announce`, `echo_time_clock.set_voice_state`):** Drive the perimeter voice halo and floating glass announcement card directly from Home Assistant automations.
 

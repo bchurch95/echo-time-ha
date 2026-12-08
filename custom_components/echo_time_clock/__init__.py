@@ -44,6 +44,8 @@ PLATFORMS: list[Platform] = [
     Platform.SELECT,
     Platform.BUTTON,
 ]
+if hasattr(Platform, "TIMER_LIST"):
+    PLATFORMS.append(Platform.TIMER_LIST)
 
 
 class EchoTimeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
