@@ -16,3 +16,20 @@ Native Home Assistant Marketplace (HACS) integration for managing a fleet of **E
 3. Add `https://github.com/bchurch95/echo-time-ha` with category **Integration**.
 4. Search for **Echo Time Clock**, click **Download**, and restart Home Assistant.
 5. Go to **Settings → Devices & Services → Add Integration → Echo Time Clock** and enter each tablet's local IP address (shown in the tablet app under **Alarms & Customize → HA & Voice**, default port `8787`).
+
+## Dynamic Fleet Timer Card (Home Assistant 2026.12+)
+Every clock creates its own `timer_list.<clock>_timers` entity **plus** one shared fleet-wide **`timer_list.all_echo_time_timers`** entity that aggregates live timers from **all clocks in your home** (labeled `Kitchen: Pasta`, `Bedroom: Nap`, etc.).
+
+Drop this conditional card onto any dashboard so it **appears automatically whenever any clock has a running timer** and hides when idle:
+
+```yaml
+type: conditional
+conditions:
+  - condition: numeric_state
+    entity: timer_list.all_echo_time_timers
+    above: 0
+card:
+  type: timer-list
+  entity: timer_list.all_echo_time_timers
+  title: Active Timers
+```
