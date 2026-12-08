@@ -8,6 +8,7 @@ import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.components.zeroconf import ZeroconfServiceInfo
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -69,3 +70,42 @@ class EchoTimeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> config_entries.ConfigFlowResult:
+        """Auto-discover Echo Time tablets broadcasting _echotime._tcp.local."""
+        host = str(discovery_info.host)
+        port = int(discovery_info.port or DEFAULT_PORT)
+        raw_name = discovery_info.name.split(".")[0].replace("EchoTime-", "").strip()
+        self._discovered_host = host
+        self._discovered_port = port
+        self._discovered_name = f"Echo Time {raw_name}" if raw_name else f"Echo Time ({host})"
+
+        await self.async_set_unique_id(f"{host}:{port}")
+        self._abort_if_unique_id_configured()
+
+        self.context["title_placeholders"] = {"name": self._discovered_name}
+        return await self.async_step_zeroconf_confirm()
+
+    async def async_step_zeroconf_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Confirm adding an auto-discovered Echo Time tablet."""
+        if user_input is not None:
+            name = user_input.get(CONF_NAME, self._discovered_name).strip() or self._discovered_name
+            return self.async_create_entry(
+                title=name,
+                data={
+                    CONF_NAME: name,
+                    CONF_HOST: self._discovered_host,
+                    CONF_PORT: self._discovered_port,
+                    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+                },
+            )
+        schema = vol.Schema({vol.Required(CONF_NAME, default=self._discovered_name): str})
+        return self.async_show_form(
+            step_id="zeroconf_confirm",
+            data_schema=schema,
+            description_placeholders={"name": self._discovered_name, "host": self._discovered_host},
+        )

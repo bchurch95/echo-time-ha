@@ -235,3 +235,30 @@ set_voice_state:
       name: Assistant Response
       selector:
         text:
+
+push_update:
+  name: Push APK Update Notification
+  description: Display an in-app OTA update banner with 1-tap download & install on one or all Echo Time tablets.
+  fields:
+    device_id:
+      name: Clock Device
+      selector:
+        device:
+          integration: echo_time_clock
+    version_name:
+      name: Version Name
+      required: true
+      example: "5.4.0"
+      selector:
+        text:
+    apk_url:
+      name: APK Download URL
+      required: true
+      example: "http://homeassistant.local:8123/local/echo-time-clock.apk"
+      selector:
+        text:
+    notes:
+      name: Release Notes
+      default: "Tap Install to update Echo Time."
+      selector:
+        text:

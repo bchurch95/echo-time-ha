@@ -2,7 +2,7 @@
 
 DOMAIN = "echo_time_clock"
 DEFAULT_PORT = 8787
-DEFAULT_SCAN_INTERVAL = 10
+DEFAULT_SCAN_INTERVAL = 5
 
 CONF_HOST = "host"
 CONF_PORT = "port"
@@ -40,6 +40,7 @@ SERVICE_SNOOZE_ALARM = "snooze_alarm"
 SERVICE_START_SUNRISE = "start_sunrise"
 SERVICE_ANNOUNCE = "announce"
 SERVICE_SET_VOICE_STATE = "set_voice_state"
+SERVICE_PUSH_UPDATE = "push_update"
 
 DAY_NAME_TO_CALENDAR: dict[str, int] = {
     "sun": 1,

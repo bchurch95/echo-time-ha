@@ -10,6 +10,13 @@
           "port": "REST API Port",
           "scan_interval": "Poll Interval (seconds)"
         }
+      },
+      "zeroconf_confirm": {
+        "title": "Discovered Echo Time Clock",
+        "description": "Add {name} ({host}) to Home Assistant?",
+        "data": {
+          "name": "Clock Name"
+        }
       }
     },
     "error": {

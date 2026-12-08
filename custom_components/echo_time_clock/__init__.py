@@ -28,6 +28,7 @@ from .const import (
     SERVICE_CANCEL_TIMER,
     SERVICE_DISMISS_ALARM,
     SERVICE_PAUSE_TIMER,
+    SERVICE_PUSH_UPDATE,
     SERVICE_RING_ALARM,
     SERVICE_SET_ALARM,
     SERVICE_SET_VOICE_STATE,
@@ -43,6 +44,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.SELECT,
     Platform.BUTTON,
+    Platform.NUMBER,
 ]
 if hasattr(Platform, "TIMER_LIST"):
     PLATFORMS.append(Platform.TIMER_LIST)
@@ -208,6 +210,15 @@ def _register_services(hass: HomeAssistant) -> None:
         for coord in _resolve_coordinators(hass, call):
             await coord.async_post("/api/voice", payload)
 
+    async def handle_push_update(call: ServiceCall) -> None:
+        payload = {
+            "version_name": str(call.data["version_name"]),
+            "apk_url": str(call.data["apk_url"]),
+            "notes": str(call.data.get("notes", "Tap Install to update Echo Time.")),
+        }
+        for coord in _resolve_coordinators(hass, call):
+            await coord.async_post("/api/update", payload)
+
     base_target = {
         vol.Optional("device_id"): vol.Any(cv.string, [cv.string]),
         vol.Optional("entry_id"): cv.string,
@@ -279,6 +290,17 @@ def _register_services(hass: HomeAssistant) -> None:
             vol.Required("phase"): vol.In(["IDLE", "LISTENING", "PROCESSING", "RESPONDING", "ANNOUNCEMENT"]),
             vol.Optional("transcript", default=""): cv.string,
             vol.Optional("response", default=""): cv.string,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_PUSH_UPDATE,
+        handle_push_update,
+        schema=vol.Schema({
+            **base_target,
+            vol.Required("version_name"): cv.string,
+            vol.Required("apk_url"): cv.string,
+            vol.Optional("notes", default="Tap Install to update Echo Time."): cv.string,
         }),
     )
 
